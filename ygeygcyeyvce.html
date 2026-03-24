@@ -1,0 +1,272 @@
+```html id="poswheelers001"
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Wheelers Bike Mart POS</title>
+
+<style>
+body {
+  font-family: Arial;
+  margin: 0;
+  background: #eef2f5;
+}
+
+header {
+  background: rgba(128, 129, 125, 0.085);
+  color: rgba(233, 240, 240, 0);
+  text-align: center;
+  padding: 10px;
+  font-family: monospace;
+  white-space: pre;
+}
+
+.container {
+  display: flex;
+  height: 90vh;
+}
+
+.products, .cart, .stock {
+  padding: 15px;
+  overflow-y: auto;
+}
+
+.products { width: 40%; background: #fff; }
+.cart { width: 35%; background: #f9f9f9; }
+.stock { width: 25%; background: #ddd; }
+
+.product, .cart-item {
+  border-bottom: 1px solid #ccc;
+  padding: 8px;
+  display: flex;
+  justify-content: space-between;
+}
+
+button {
+  border: none;
+  padding: 5px;
+  cursor: pointer;
+}
+
+.add { background: green; color: white; }
+.remove { background: rgb(171, 162, 162); color: white; }
+.checkout { background: rgb(176, 176, 196); color: white; width: 100%; padding: 10px; }
+
+input {
+  width: 90%;
+  margin: 3px 0;
+  padding: 5px;
+}
+
+.sales-log {
+  background: rgb(125, 63, 63);
+  color: rgb(17, 45, 17);
+  font-size: 12px;
+  max-height: 120px;
+  overflow-y: auto;
+  margin-top: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+__        ___ _ _ _                     
+\ \      / (_) | | |                    
+ \ \ /\ / / _| | | | ___ _ __ ___      
+  \ V  V / | | | | |/ _ \ '__/ __|     
+   \_/\_/  | | | | |  __/ |  \__ \     
+           |_|_|_|_|\___|_|  |___/     
+
+ WHEELERS BIKE MART POS
+</header>
+
+<div class="container">
+
+<!-- PRODUCTS -->
+<div class="products">
+<h3>Products</h3>
+<div id="productList"></div>
+</div>
+
+<!-- CART -->
+<div class="cart">
+<h3>Cart</h3>
+<div id="cart"></div>
+
+<h3>Total: KES <span id="total">0</span></h3>
+
+<select id="payment">
+<option>Cash</option>
+<option>M-Pesa</option>
+<option>Card</option>
+</select>
+
+<button class="checkout" onclick="checkout()">Complete Sale</button>
+
+<h4>Sales Log</h4>
+<div class="sales-log" id="salesLog"></div>
+</div>
+
+<!-- STOCK MANAGEMENT -->
+<div class="stock">
+<h3>Add Stock</h3>
+
+<input id="name" placeholder="Product name">
+<input id="price" type="number" placeholder="Price">
+<input id="qty" type="number" placeholder="Quantity">
+
+<button onclick="addStock()">Add Product</button>
+</div>
+
+</div>
+
+<script>
+let inventory = JSON.parse(localStorage.getItem("inventory")) || {
+  "Helmet": {price:2500, qty:10},
+  "Lock": {price:1500, qty:8}
+};
+
+let cart = {};
+let sales = JSON.parse(localStorage.getItem("sales")) || [];
+
+function saveData() {
+  localStorage.setItem("inventory", JSON.stringify(inventory));
+  localStorage.setItem("sales", JSON.stringify(sales));
+}
+
+function renderProducts() {
+  let list = document.getElementById("productList");
+  list.innerHTML = "";
+
+  for (let item in inventory) {
+    let div = document.createElement("div");
+    div.className = "product";
+    div.innerHTML = `
+      ${item} (KES ${inventory[item].price}) [${inventory[item].qty}]
+      <button class="add" onclick="addToCart('${item}')">Add</button>
+    `;
+    list.appendChild(div);
+  }
+}
+
+function addToCart(name) {
+  if (inventory[name].qty <= 0) {
+    alert("Out of stock!");
+    return;
+  }
+
+  if (!cart[name]) cart[name] = 0;
+  cart[name]++;
+  inventory[name].qty--;
+
+  renderCart();
+  renderProducts();
+}
+
+function removeFromCart(name) {
+  cart[name]--;
+  inventory[name].qty++;
+
+  if (cart[name] <= 0) delete cart[name];
+
+  renderCart();
+  renderProducts();
+}
+
+function renderCart() {
+  let cartDiv = document.getElementById("cart");
+  cartDiv.innerHTML = "";
+
+  let total = 0;
+
+  for (let item in cart) {
+    let price = inventory[item].price;
+    let qty = cart[item];
+    let subtotal = price * qty;
+    total += subtotal;
+
+    let div = document.createElement("div");
+    div.className = "cart-item";
+    div.innerHTML = `
+      ${item} x${qty} = ${subtotal}
+      <button class="remove" onclick="removeFromCart('${item}')">X</button>
+    `;
+    cartDiv.appendChild(div);
+  }
+
+  document.getElementById("total").innerText = total;
+}
+
+function checkout() {
+  if (Object.keys(cart).length === 0) {
+    alert("Cart empty!");
+    return;
+  }
+
+  let payment = document.getElementById("payment").value;
+  let total = document.getElementById("total").innerText;
+
+  let sale = {
+    items: {...cart},
+    total,
+    payment,
+    date: new Date().toLocaleString()
+  };
+
+  sales.push(sale);
+  saveData();
+
+  logSale(sale);
+
+  alert("Sale Done via " + payment);
+
+  cart = {};
+  renderCart();
+}
+
+function logSale(sale) {
+  let log = document.getElementById("salesLog");
+
+  let div = document.createElement("div");
+  div.innerText = `${sale.date} | KES ${sale.total} | ${sale.payment}`;
+  log.prepend(div);
+}
+
+function addStock() {
+  let name = document.getElementById("name").value;
+  let price = parseInt(document.getElementById("price").value);
+  let qty = parseInt(document.getElementById("qty").value);
+
+  if (!name || !price || !qty) {
+    alert("Fill all fields!");
+    return;
+  }
+
+  if (!inventory[name]) {
+    inventory[name] = {price, qty};
+  } else {
+    inventory[name].qty += qty;
+  }
+
+  saveData();
+  renderProducts();
+
+  document.getElementById("name").value = "";
+  document.getElementById("price").value = "";
+  document.getElementById("qty").value = "";
+}
+
+function loadSales() {
+  sales.forEach(sale => logSale(sale));
+}
+
+renderProducts();
+renderCart();
+loadSales();
+</script>
+
+</body>
+</html>
+```
